@@ -5,7 +5,7 @@ from contextlib import AsyncExitStack, suppress
 
 from PySide6.QtCore import QThread, Signal
 from mendi_link import connect, discover
-from session import Session, utc
+from fsr.session import Session, utc
 
 
 class Acquisition(QThread):

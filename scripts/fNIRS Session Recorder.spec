@@ -1,4 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
+from pathlib import Path
 from PyInstaller.utils.hooks import collect_submodules
 
 hiddenimports = ['bleak.backends.winrt.client', 'bleak.backends.winrt.scanner']
@@ -7,11 +8,14 @@ hiddenimports += collect_submodules('winrt.windows.foundation')
 hiddenimports += collect_submodules('winrt.windows.storage.streams')
 
 
+src = Path(SPECPATH).parent / 'src'
+icon = str(src / 'fsr' / 'assets' / 'fsr.ico')
+
 a = Analysis(
-    ['studio.py'],
-    pathex=[],
+    [str(src / 'fsr' / '__main__.py')],
+    pathex=[str(src)],
     binaries=[],
-    datas=[("assets/fsr.ico", "assets")],
+    datas=[(icon, "fsr/assets")],
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
@@ -33,7 +37,7 @@ exe = EXE(
     strip=False,
     upx=True,
     console=False,
-    icon="assets/fsr.ico",
+    icon=icon,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,

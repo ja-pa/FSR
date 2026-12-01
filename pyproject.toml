@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=65"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fnirs-session-recorder"
+version = "1.0.0"
+description = "Windows session recorder for the Mendi V4 headband"
+requires-python = ">=3.11"
+dependencies = [
+    "mendi-link @ git+https://github.com/ja-pa/mendi-link.git@b3d91841e2e70f5e9cdc227bbae0fac6b3622794",
+    "PySide6-Essentials==6.12.1",
+    "pyqtgraph==0.14.0",
+    "numpy==2.4.6",
+]
+
+[project.optional-dependencies]
+build = ["PyInstaller==6.22.3"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+fsr = ["assets/fsr.ico"]

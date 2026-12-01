@@ -5,7 +5,7 @@ from importlib.metadata import distribution
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 PORTABLE = ROOT/"dist"/"fNIRS Session Recorder"
 if not (PORTABLE/"fNIRS Session Recorder.exe").is_file():
     raise SystemExit("Build the Windows executable first.")

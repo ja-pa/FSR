@@ -6,8 +6,8 @@ from pathlib import Path
 import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
-from acquisition import Acquisition
-from session import PLOTS
+from fsr.acquisition import Acquisition
+from fsr.session import PLOTS
 
 INK = "#263b3b"
 PALETTE = ("#ad4952","#216e90","#8674af")
@@ -246,7 +246,7 @@ class Window(W.QMainWindow):
             event.accept()
 
 
-if __name__=="__main__":
+def main():
     app=W.QApplication(sys.argv)
     app.setApplicationName("fNIRS Session Recorder")
     app.setWindowIcon(G.QIcon(str(Path(__file__).parent/"assets"/"fsr.ico")))

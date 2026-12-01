@@ -33,14 +33,23 @@ The plots cover the latest 60 seconds. Each CSV row corresponds to one received 
 
 Hemoglobin traces are baseline-relative estimates in **relative units**. The model assumes 660 and 805 nm wavelengths and nominal 1 cm optical paths. Each segment uses its own median ambient-corrected baseline. Invalid optical pairs leave gaps in the corresponding estimates. Motion is recorded in raw counts and temperature in °C.
 
+## Repository layout
+
+| Directory | Contents |
+| --- | --- |
+| `src/fsr/` | Qt application, headband acquisition, recording model, and app icon |
+| `tests/` | Recorder tests |
+| `scripts/` | Windows executable and ZIP packaging |
+| `assets/` | README images |
+
 ## Run from source
 
 On Windows x64, install Python 3.11 and Git. From the repository root, run these commands in PowerShell.
 
 ```powershell
 py -3.11 -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python studio.py
+.\.venv\Scripts\python -m pip install -e .
+.\.venv\Scripts\python -m fsr
 ```
 
 The dependency file installs mendi-link directly from a pinned GitHub commit that supports the recorder’s optical request interval. [Pinned mendi-link source](https://github.com/ja-pa/mendi-link/tree/b3d91841e2e70f5e9cdc227bbae0fac6b3622794)
@@ -48,10 +57,10 @@ The dependency file installs mendi-link directly from a pinned GitHub commit tha
 ## Build a portable release
 
 ```powershell
-.\.venv\Scripts\python -m pip install -r requirements-build.txt
-.\.venv\Scripts\python -m unittest discover -v
-.\.venv\Scripts\python -m PyInstaller --noconfirm "fNIRS Session Recorder.spec"
-.\.venv\Scripts\python package.py
+.\.venv\Scripts\python -m pip install -e ".[build]"
+.\.venv\Scripts\python -m unittest discover -s tests -v
+.\.venv\Scripts\python -m PyInstaller --noconfirm "scripts/fNIRS Session Recorder.spec"
+.\.venv\Scripts\python scripts/package.py
 ```
 
 The verified ZIP is written to `dist/fNIRS-Session-Recorder-Windows-x64.zip`. GitHub Actions runs tests and packages Windows builds on pushes to `main`, pull requests, and manual runs. To publish a GitHub Release, push a version tag such as `v1.0.0`. The release job attaches the same tested ZIP to the tag.

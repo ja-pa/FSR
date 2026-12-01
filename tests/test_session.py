@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from mendi_link import Frame
-from session import MODEL, Session
+from fsr.session import MODEL, Session
 
 
 def frame(left=(10001,20001),right=(15001,25001)):
