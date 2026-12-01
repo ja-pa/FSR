@@ -2,7 +2,13 @@
 
 # fNIRS Session Recorder
 
-Record a Mendi V4 session directly to your Windows PC. FSR shows left and right forehead signals alongside head motion and temperature, and writes every received frame to a timestamped CSV. The portable app includes Qt, Python, and its Bluetooth client. [mendi-link](https://github.com/ja-pa/mendi-link)
+**Recording requires a Mendi V4 headband and a Windows x64 PC with Bluetooth Low Energy (BLE).**
+
+FSR connects to your headband over Bluetooth and saves its optical, motion, and temperature readings to a timestamped CSV. Watch the left and right forehead signals while you record, then open the session folder to analyze the data. The portable app includes its Bluetooth client. [mendi-link](https://github.com/ja-pa/mendi-link)
+
+<p><img src="assets/mendi-headband.png" width="420" alt="Mendi headband with a curved white forehead sensor housing and an adjustable gray strap"></p>
+
+*Mendi headband. [Product information](https://www.mendi.io/) · [Photo source](https://www.cosmosconditioning.com/)*
 
 ![The Qt recording window showing bilateral hemoglobin estimates, acceleration, gyroscope, temperature, and headset status](assets/recorder.png)
 
