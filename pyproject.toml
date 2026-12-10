@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fnirs-session-recorder"
-version = "1.0.0"
+version = "1.0.1"
 description = "Windows session recorder for the Mendi V4 headband"
 requires-python = ">=3.11"
 dependencies = [
