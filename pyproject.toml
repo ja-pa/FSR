@@ -8,7 +8,7 @@ version = "1.0.0"
 description = "Windows session recorder for the Mendi V4 headband"
 requires-python = ">=3.11"
 dependencies = [
-    "mendi-link @ git+https://github.com/ja-pa/mendi-link.git@b3d91841e2e70f5e9cdc227bbae0fac6b3622794",
+    "mendi-link @ git+https://github.com/ja-pa/mendi-link.git@cd6479c23ed57782fb6d6f13b689ec37103627e8",
     "PySide6-Essentials==6.12.1",
     "pyqtgraph==0.14.0",
     "numpy==2.4.6",

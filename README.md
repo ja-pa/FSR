@@ -52,7 +52,7 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python -m fsr
 ```
 
-The dependency file installs mendi-link directly from a pinned GitHub commit that supports the recorder’s optical request interval. [Pinned mendi-link source](https://github.com/ja-pa/mendi-link/tree/b3d91841e2e70f5e9cdc227bbae0fac6b3622794)
+The dependency file installs mendi-link directly from a pinned GitHub commit that starts continuous V4 optical sampling and requests the Windows BLE throughput profile. [Pinned mendi-link source](https://github.com/ja-pa/mendi-link/tree/cd6479c23ed57782fb6d6f13b689ec37103627e8)
 
 ## Build a portable release
 

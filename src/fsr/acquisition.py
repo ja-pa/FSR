@@ -98,7 +98,7 @@ class Acquisition(QThread):
     async def capture(self):
         try:
             next_check = time.monotonic()+60
-            async with self.headset.frames(request_optical=True, request_pause=1.0) as frames:
+            async with self.headset.frames(request_optical=True) as frames:
                 while True:
                     async with asyncio.timeout(15):
                         frame = await anext(frames)
