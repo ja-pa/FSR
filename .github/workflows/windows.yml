@@ -22,7 +22,13 @@ jobs:
           architecture: x64
           cache: pip
           cache-dependency-path: pyproject.toml
-      - run: python -m pip install -e ".[build]"
+      - run: python -m pip install --find-links vendor -e ".[build]"
+      - name: Check release tag against the installed version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $version = python -c "from importlib.metadata import version; print(version('fnirs-session-recorder'))"
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag must match v$version" }
       - run: python -m unittest discover -s tests -v
       - run: python -m PyInstaller --noconfirm "scripts/fNIRS Session Recorder.spec"
       - run: python scripts/package.py
@@ -36,9 +42,9 @@ jobs:
               Start-Sleep -Milliseconds 500
               $p.Refresh()
               if ($p.HasExited) { throw "Recorder exited during startup" }
-              if ($p.MainWindowTitle -eq 'fNIRS Session Recorder') { break }
+              if ($p.MainWindowTitle -like '*New experiment*FSR') { break }
             }
-            if ($p.MainWindowTitle -ne 'fNIRS Session Recorder') { throw "Recorder window did not appear" }
+            if ($p.MainWindowTitle -notlike '*New experiment*FSR') { throw "Recorder window did not appear" }
           } finally {
             if (!$p.HasExited) { $null = $p.CloseMainWindow(); $null = $p.WaitForExit(10000) }
           }
@@ -55,6 +61,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: fsr-windows-x64
@@ -65,6 +74,8 @@ jobs:
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" fNIRS-Session-Recorder-Windows-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
+          elif [[ -f "releases/$TAG.md" ]]; then
+            gh release create "$TAG" fNIRS-Session-Recorder-Windows-x64.zip --repo "$GITHUB_REPOSITORY" --verify-tag --title "fNIRS Session Recorder $TAG" --notes-file "releases/$TAG.md"
           else
             gh release create "$TAG" fNIRS-Session-Recorder-Windows-x64.zip --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
           fi

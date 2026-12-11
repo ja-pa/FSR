@@ -21,6 +21,8 @@ class Acquisition(QThread):
         self.loop = None
 
     def send(self, command, argument=None):
+        if command == "quit":
+            self.requestInterruption()
         if self.loop:
             self.loop.call_soon_threadsafe(self.commands.put_nowait, (command, argument))
 
@@ -31,6 +33,8 @@ class Acquisition(QThread):
         self.commands = asyncio.Queue()
         self.loop = asyncio.get_running_loop()
         self.link = AsyncExitStack()
+        if self.isInterruptionRequested():
+            self.commands.put_nowait(("quit", None))
         self.event.emit("state", ("idle","Power on your headband to begin."))
         try:
             while True:
@@ -46,10 +50,19 @@ class Acquisition(QThread):
                     elif command in ("connect","reconnect"):
                         await self.attach(arg or self.address)
                     elif command == "baseline" and self.headset and not self.session:
-                        self.session = Session(self.root, self.identity, time.monotonic())
+                        self.root, name, description = arg
+                        try:
+                            self.session = Session(self.root, self.identity, time.perf_counter_ns(), name, description)
+                        except OSError as exc:
+                            self.event.emit("state", ("connected", f"Cannot record in {self.root}: {exc}"))
+                            continue
+                        self.pending.clear()
+                        self.event.emit("new", (self.session.folder, self.session.start,
+                                                self.session.meta["name"], self.session.meta["started_utc"]))
                         self.session.battery(self.battery_data)
-                        self.event.emit("new", self.session.folder)
                         self.begin()
+                    elif command in ("details","mark","retry_metadata") and self.session:
+                        self.update_metadata(command,arg)
                     elif command in ("finish","quit"):
                         await self.stop()
                         if command == "quit":
@@ -57,14 +70,32 @@ class Acquisition(QThread):
                 except Exception as exc:
                     await self.disconnect()
                     self.event.emit("state", ("lost" if self.session else "idle",str(exc) or type(exc).__name__))
-                    if command == "quit":
-                        break
+                    if command in ("finish", "quit") and self.session:
+                        self.event.emit("save_error", str(exc))
         finally:
             self.loop = None
 
+    def update_metadata(self,command,arg):
+        # A retry flushes the current snapshot, never replays the original command.
+        session=self.session
+        if command=="mark":
+            label,stamp=arg
+            if not session.stage_marker(label,stamp):
+                self.event.emit("rejected_marker", label)
+                return
+            self.event.emit("marker",(label,session.elapsed(stamp)))
+        elif command=="details":
+            session.meta.update(name=arg[0],description=arg[1])
+        try:
+            session.persist()
+        except OSError as exc:
+            self.event.emit("pending_metadata",(command,str(exc)))
+        else:
+            self.event.emit("metadata_saved",None)
+
     async def attach(self, address):
         self.event.emit("state", ("working","Checking connection and battery…"))
-        if self.session:
+        if self.session or address not in self.devices:
             found = await discover(timeout=6)
             device = next((d for d in found if d.address==address),None)
             if device is None:
@@ -76,7 +107,7 @@ class Acquisition(QThread):
         self.identity = dict(name=device.name or "Mendi",address=address)
         await self.check_battery()
         if self.session:
-            self.session.segment(time.monotonic())
+            self.session.segment(time.perf_counter_ns())
             self.begin()
         else:
             self.event.emit("state", ("connected","Headband ready. Sit still for the resting baseline."))
@@ -88,6 +119,7 @@ class Acquisition(QThread):
                                  charging=b.charging,usb_connected=b.usb_connected)
         if self.session:
             self.session.battery(self.battery_data)
+            self.event.emit("metadata_saved",None)
         self.event.emit("battery",self.battery_data)
 
     def begin(self):
@@ -97,14 +129,14 @@ class Acquisition(QThread):
 
     async def capture(self):
         try:
-            next_check = time.monotonic()+60
-            async with self.headset.frames(request_optical=True) as frames:
+            next_check = time.perf_counter_ns() + 60_000_000_000
+            async with self.headset.timed_frames(request_optical=True) as frames:
                 while True:
                     async with asyncio.timeout(15):
-                        frame = await anext(frames)
-                    now = time.monotonic()
+                        sample = await anext(frames)
+                    now = sample.received_ns
                     was_ready = self.session.base is not None
-                    row = self.session.append(frame,now)
+                    row = self.session.append(sample)
                     self.pending.append((now,self.session.count,row))
                     if not was_ready:
                         self.event.emit("pairs", tuple(map(len,self.session.samples.values())))
@@ -112,11 +144,14 @@ class Acquisition(QThread):
                             self.event.emit("state", ("recording","Recording to disk."))
                     if now>=next_check:
                         await self.check_battery()
-                        next_check=now+60
+                        next_check=now + 60_000_000_000
         except Exception as exc:
             self.session.meta["segments"][-1]["interrupted_utc"]=utc()
             try:
                 self.session.persist()
+                self.event.emit("metadata_saved",None)
+            except OSError as save_error:
+                self.event.emit("pending_metadata",("interruption",str(save_error)))
             finally:
                 await self.disconnect()
                 reason = "The headband disconnected." if isinstance(exc, StopAsyncIteration) else (str(exc) or type(exc).__name__)
@@ -134,7 +169,7 @@ class Acquisition(QThread):
             self.reader=None
         await self.disconnect()
         if self.session:
-            self.session.finish(time.monotonic())
-            self.event.emit("saved",(self.session.folder,self.session.count,self.session.meta["elapsed_seconds"]))
+            self.session.finish(time.perf_counter_ns())
+            self.event.emit("saved", (self.session.folder, self.session.meta))
             self.session=None
         self.event.emit("state", ("idle","Headband released."))

@@ -1,0 +1,15 @@
+{
+  "status": "estimated",
+  "reference": "https://doi.org/10.20944/preprints202407.0236.v2",
+  "placement": "MNE colin27_1020 head frame. Shared source at Fpz, detectors 30 mm toward Fp1 and Fp2. Literature parameters and template placement unverified for this V4.",
+  "red_nm": 660,
+  "ir_nm": 805,
+  "left": {
+    "source_head_m": [-0.00133733, 0.11910180, 0.03288990],
+    "detector_head_m": [-0.03058362, 0.11463391, 0.02792077]
+  },
+  "right": {
+    "source_head_m": [-0.00133733, 0.11910180, 0.03288990],
+    "detector_head_m": [0.02799379, 0.11539879, 0.02779349]
+  }
+}
