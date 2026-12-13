@@ -43,17 +43,19 @@ You need a **Windows x64 PC with Bluetooth Low Energy** and a **Mendi V4** to re
 
 ### Mark a block
 
-Once **Recording** appears, press **Rest** or **Task** at the start of each block. The next marker ends the previous block. The last block ends with the available data in that connection segment.
+Once **Recording** appears, click **Start Rest**. The same button alternates between **Start Task** and **Start Rest**. Press **Ctrl+Space** to advance from anywhere in Record.
+
+During rest, type an optional task name or choose one of the last 20 names remembered on this computer. Leave it blank for a numbered task. Names appear in Library and on the replay timeline and are saved as optional `task_name` fields in `session.json`. The next marker ends the previous block. The last block ends with the available data in that connection segment.
 
 In the example above, the clock and the markers tell the same story you will see in playback.
 
 | Session time | Action | What to do |
 | --- | --- | --- |
 | 00:00 | Calibrate and record | Stay still while FSR collects the baseline. |
-| 00:21 | Rest · **Ctrl+1** | Start the first rest block. |
-| 00:40 | Task · **Ctrl+2** | Begin mental arithmetic. |
-| 00:59 | Rest · **Ctrl+1** | Return to rest. |
-| 01:17 | Task · **Ctrl+2** | Begin the second task. |
+| 00:21 | Start Rest · **Ctrl+Space** | Start the first rest block. |
+| 00:40 | Start Task · **Ctrl+Space** | Begin mental arithmetic. |
+| 00:59 | Start Rest · **Ctrl+Space** | Return to rest. |
+| 01:17 | Start Task · **Ctrl+Space** | Begin the second task. |
 | 01:35 | Stop and save | Check the summary before the next experiment. |
 
 The solid line shows estimated **ΔHbO** and the dashed line shows estimated **ΔHbR**. Each plot covers up to the latest 60 seconds. Check the vertical scales when comparing sides. Expand **Motion & temperature** to inspect movement or temperature at the same time.
@@ -96,7 +98,7 @@ Open **Library** and search by name or description. Select a row to inspect the 
 | Calibration only | Recording ended before calibration completed. Inspect the available raw or motion data and repeat the recording if you need optical estimates. |
 | Empty recording | No frames arrived. Check the connection before starting again. |
 | Interrupted | **Reconnect** starts a fresh baseline in the same session. You can also save the available data. |
-| Marker or notes not saved | Restore write access and choose **Retry save**. Pressing **Task** or **Rest** again creates a second event with a new time. |
+| Marker or notes not saved | Restore write access and choose **Retry save**. Starting another block creates a second event with a new time. |
 | Save failed | Keep FSR open. Reconnect the original drive, check folder permissions and retry. |
 | Cannot play a recording | Keep both files together and check that the session is finished, contains frames and uses format 2. |
 

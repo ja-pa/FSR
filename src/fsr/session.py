@@ -101,12 +101,14 @@ class Session:
         self.persist()
         return True
 
-    def stage_marker(self, label, now):
+    def stage_marker(self, label, now, task_name=""):
         if label not in BLOCK_LABELS:
             raise ValueError(f"Unknown block label: {label}")
         if self.base is None or self.meta["segments"][-1].get("interrupted_utc"):
             return False
         marker = dict(label=label, elapsed_seconds=self.elapsed(now), segment=len(self.meta["segments"]))
+        if label == "task" and task_name.strip():
+            marker["task_name"] = task_name.strip()
         self.meta["markers"].append(marker)
         return True
 

@@ -22,7 +22,7 @@ class Timeline(W.QWidget):
         self.window_range = None
         self.length = max(length, 0.001)
         changes = {0: []}
-        for t, label in events:
+        for t, label in numbered(events):
             if label != "Gap":
                 changes.setdefault(t, []).append(("block", "Signal" if label == "Calibration" else label))
         for start, end, label in regions:
@@ -32,7 +32,7 @@ class Timeline(W.QWidget):
         self.starts = []
         self.labels = []
         self.display = []
-        counts = {"Rest": 0, "Task": 0}
+        blocks = ("Rest", "Task")
         display = "Signal"
         active = {"Calibration": 0, "Gap": 0}
         block = "Signal"
@@ -41,17 +41,13 @@ class Timeline(W.QWidget):
                 break
             for key, value in changes[t]:
                 if key == "block":
-                    block = value
-                    if block in counts:
-                        counts[block] += 1
-                        display = f"{block} {counts[block]}"
-                    else:
-                        display = block
+                    display = value
+                    block = value.partition(" ")[0]
                 else:
                     active[key] += value
             self.starts.append(t)
             self.labels.append("Gap" if active["Gap"] else "Calibration" if active["Calibration"] else block)
-            self.display.append(display if self.labels[-1] in counts else self.labels[-1])
+            self.display.append(display if self.labels[-1] in blocks else self.labels[-1])
         self.setMinimumHeight(self.fontMetrics().height() + 12)
         self.setMouseTracking(True)
         self.setCursor(C.Qt.PointingHandCursor)
@@ -92,8 +88,9 @@ class Timeline(W.QWidget):
             if label == "Gap":
                 painter.fillRect(rect, G.QBrush(pal.text().color(), C.Qt.BDiagPattern))
             painter.drawLine(rect.topLeft(), rect.bottomLeft())
-            if rect.width() > self.fontMetrics().horizontalAdvance(caption) + 6:
-                painter.drawText(rect, C.Qt.AlignCenter, caption)
+            if rect.width() > self.fontMetrics().horizontalAdvance(caption.partition(" · ")[0]) + 6:
+                text = self.fontMetrics().elidedText(caption, C.Qt.ElideRight, rect.width() - 6)
+                painter.drawText(rect, C.Qt.AlignCenter, text)
         if self.window_range:
             left, right = self.window_range
             painter.setPen(G.QPen(pal.text().color(), 2))
@@ -138,6 +135,7 @@ class Player(W.QDialog):
         top.addWidget(W.QLabel("Jump to"))
         self.events = W.QComboBox()
         self.events.setMinimumContentsLength(19)
+        self.events.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.events.setPlaceholderText("Timeline events")
         self.blocks = []
         for stamp, label in numbered(events):
@@ -181,6 +179,7 @@ class Player(W.QDialog):
             graph.addItem(cursor, ignoreBounds=True)
             self.cursors.append(cursor)
         for stamp, label in events:
+            label = label.partition(" · ")[0]
             if label in ("Rest", "Task"):
                 line = self.graphs.marker(stamp, label)
                 line.sigClicked.connect(lambda *args, t=stamp: self.seek(t))
@@ -209,6 +208,7 @@ class Player(W.QDialog):
         self.block = W.QLabel()
         controls.addWidget(self.block)
         self.since = W.QLabel()
+        self.since.setTextFormat(C.Qt.PlainText)
         controls.addWidget(self.since)
         controls.addStretch()
         self.speed = W.QComboBox()
@@ -278,12 +278,18 @@ class Player(W.QDialog):
         self.clock.setText(f"{duration(self.position)} / {duration(self.length)}")
         current = self.timeline.labels[self.timeline.index(self.position)]
         self.block.setText(current)
+        self.block.setToolTip(self.timeline.display[self.timeline.index(self.position)])
         self.since.clear()
         if current in ("Rest", "Task"):
             index = bisect_right(self.blocks, (self.position, chr(0x10FFFF))) - 1
             if index >= 0:
                 stamp, label = self.blocks[index]
-                self.since.setText(label.split()[-1] + " · " + duration(self.position - stamp) + " elapsed")
+                numbered_label, separator, name = label.partition(" · ")
+                short_name = self.since.fontMetrics().elidedText(name, C.Qt.ElideRight, 130)
+                self.since.setText(
+                    numbered_label.split()[1] + separator + short_name
+                    + " · " + duration(self.position - stamp) + " elapsed"
+                )
         for cursor in self.cursors:
             cursor.setValue(self.position)
         width = min(self.length, 60) if self.view.currentIndex() else self.length

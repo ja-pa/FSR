@@ -155,6 +155,7 @@ class Window(W.QMainWindow):
         self.clock.setFont(G.QFontDatabase.systemFont(G.QFontDatabase.FixedFont))
         self.elapsed = W.QLabel(objectName="caption")
         self.elapsed.setWordWrap(True)
+        self.elapsed.setTextFormat(C.Qt.PlainText)
         self.signal = W.QLabel(objectName="caption")
         self.signal.setWordWrap(True)
         for widget in (self.clock, self.signal, self.elapsed, self.hint):
@@ -170,24 +171,24 @@ class Window(W.QMainWindow):
         )
         for button in (self.next, self.play, self.gap):
             side.addWidget(button)
-        actions = W.QHBoxLayout()
-        side.addLayout(actions)
-        self.markers = []
-        for i, label in enumerate(("Rest", "Task"), 1):
-            button = W.QPushButton(f"{label}\nCtrl+{i}")
-            button.setMinimumHeight(44)
-            button.setAccessibleName(f"Start {label.lower()} Ctrl+{i}")
-            button.setToolTip(f"Start {label.lower()} · Ctrl+{i}")
-            shortcut = G.QShortcut(G.QKeySequence(f"Ctrl+{i}"), self)
-            shortcut.setAutoRepeat(False)
-            shortcut.activated.connect(button.click)
-            button.clicked.connect(
-                lambda checked=False, name=label.lower(): self.worker.send(
-                    "mark", (name, time.perf_counter_ns())
-                )
-            )
-            self.markers.append(button)
-            actions.addWidget(button)
+        self.next_block = "rest"
+        self.start_block = W.QPushButton(objectName="primary", clicked=self.mark_block)
+        self.start_block.setMinimumHeight(44)
+        self.start_block.setToolTip("Start the next block (Ctrl+Space)")
+        side.addWidget(self.start_block)
+        self.block_shortcut = G.QShortcut(G.QKeySequence("Ctrl+Space"), self)
+        self.block_shortcut.setAutoRepeat(False)
+        self.block_shortcut.activated.connect(self.start_block.click)
+        self.task_name = W.QComboBox()
+        self.task_name.setEditable(True)
+        self.task_name.setInsertPolicy(W.QComboBox.NoInsert)
+        self.task_name.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.task_name.setAccessibleName("Next task name (optional)")
+        self.task_name.lineEdit().setPlaceholderText("Task name (optional)")
+        self.task_name.lineEdit().setMaxLength(80)
+        self.task_name.addItems(self.settings.value("taskNames", [], type=list))
+        self.task_name.setCurrentIndex(-1)
+        side.addWidget(self.task_name)
         side.addStretch()
         self.stop = W.QPushButton("Stop and save", objectName="save")
         self.stop.clicked.connect(lambda: self.command("finish"))
@@ -540,9 +541,7 @@ class Window(W.QMainWindow):
         self.next.setVisible(complete)
         self.gap.setVisible(complete and bool(self.saved.get("gaps")))
         self.play.setVisible(complete and bool(self.saved["frames"]))
-        for button in self.markers:
-            button.setEnabled(state == "recording")
-            button.setVisible(state == "recording")
+        self.update_block_controls()
         self.find.setVisible(ready or (busy and self.operation == "scan"))
         self.find.setEnabled(ready)
         self.find.setText(
@@ -680,10 +679,39 @@ class Window(W.QMainWindow):
         if self.block and self.state == "recording":
             self.hint.setText(f"{duration(self.block[1])} · Saving…")
 
+    def update_block_controls(self):
+        recording = self.state == "recording"
+        self.start_block.setVisible(recording)
+        self.start_block.setEnabled(recording)
+        self.block_shortcut.setEnabled(recording)
+        self.start_block.setText(f"Start {self.next_block.capitalize()}")
+        self.task_name.setVisible(recording and self.next_block == "task")
+        self.task_name.setEnabled(recording)
+
+    def mark_block(self):
+        if self.tabs.currentIndex() != 0:
+            return
+        stamp = time.perf_counter_ns()
+        name = self.task_name.currentText().strip() if self.next_block == "task" else ""
+        self.start_block.setEnabled(False)
+        self.task_name.setEnabled(False)
+        self.worker.send("mark", (self.next_block, stamp, name))
+
+    def remember_task(self, name):
+        index = self.task_name.findText(name)
+        if index >= 0:
+            self.task_name.removeItem(index)
+        self.task_name.insertItem(0, name)
+        while self.task_name.count() > 20:
+            self.task_name.removeItem(self.task_name.count() - 1)
+        self.settings.setValue("taskNames", [
+            self.task_name.itemText(i) for i in range(self.task_name.count())
+        ])
+
     def ensure_markers(self):
         def reveal():
             if self.state == "recording":
-                self.rail_scroll.ensureWidgetVisible(self.markers[0], 0, 4)
+                self.rail_scroll.ensureWidgetVisible(self.task_name if self.next_block == "task" else self.start_block, 0, 4)
 
         C.QTimer.singleShot(0, self, reveal)
 
@@ -757,10 +785,8 @@ class Window(W.QMainWindow):
                 f"Battery  {data['percentage']}%" + (" · Charging" if data["charging"] else "")
             )
         elif kind == "baseline":
-            for button in self.markers:
-                font = button.font()
-                font.setBold(False)
-                button.setFont(font)
+            self.next_block = "rest"
+            self.task_name.setCurrentIndex(-1)
             self.marker_timer.stop()
             self.block = None
             self.segment_start = data
@@ -768,15 +794,23 @@ class Window(W.QMainWindow):
         elif kind == "pairs":
             self.pairs = data
         elif kind == "marker":
-            label, stamp = data
+            label, stamp, name = data
+            self.next_block = "task" if label == "rest" else "rest"
+            if name:
+                self.remember_task(name)
+            self.task_name.setCurrentIndex(-1)
+            self.task_name.clearEditText()
+            self.update_block_controls()
             self.counts[label] += 1
-            self.block = (f"{label.capitalize()} {self.counts[label]}", stamp)
+            caption = f"{label.capitalize()} {self.counts[label]}"
+            self.block = (f"{caption} · {name}" if name else caption, stamp)
             self.hint.show()
             self.hint.setText(f"Started at {duration(stamp)}")
             self.ensure_markers()
             self.graphs.marker(stamp, label.capitalize())
             self.marker_timer.start(250)
         elif kind == "rejected_marker":
+            self.update_block_controls()
             self.hint.show()
             self.hint.setText("Block not started. Wait for calibration.")
         elif kind == "pending_metadata":

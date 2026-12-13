@@ -242,7 +242,7 @@ class GuiTests(unittest.TestCase):
         session.append(TimedFrame(Frame(acc_x=2), 1, 1, 0))
         session.finish(2_000_000_000)
         w.on_event("new", (session.folder, 0, "Count", session.meta["started_utc"]))
-        w.on_event("marker", ("task", 1))
+        w.on_event("marker", ("task", 1, ""))
         with patch.object(w, "review") as dialog:
             w.on_event("saved", (session.folder, session.meta))
             w.on_event("state", ("idle", "Released"))
@@ -289,10 +289,53 @@ class GuiTests(unittest.TestCase):
         self.app.processEvents()
         with patch.object(w.worker, "send") as send:
             for i in range(10):
-                QTest.keyClick(w, C.Qt.Key_1 if i % 2 == 0 else C.Qt.Key_2, C.Qt.ControlModifier)
+                self.assertEqual(w.start_block.text(), "Start Task" if i % 2 else "Start Rest")
+                QTest.keyClick(w, C.Qt.Key_Space, C.Qt.ControlModifier)
+                self.assertFalse(w.start_block.isEnabled())
+                label, stamp, name = send.call_args.args[1]
+                w.on_event("marker", (label, i, name))
             self.assertEqual([call.args[1][0] for call in send.call_args_list], ["rest", "task"] * 5)
             w.navigate(False)
             self.assertEqual(w.tabs.currentIndex(), 0)
+        w.active = False
+
+    def test_named_task_history_and_replay(self):
+        from fsr.acquisition import Acquisition
+        from fsr.recordings import marker_events
+        from fsr.player import Timeline
+
+        w = self.window()
+        w.show()
+        w.active = True
+        w.choose_state("recording")
+        a = Acquisition(self.root)
+        session = Session(self.root, {}, time.perf_counter_ns(), "Reading")
+        self.addCleanup(session.file.close)
+        session.base = object()
+        a.session = session
+        a.event.connect(w.on_event)
+        with patch.object(w.worker, "send", side_effect=a.update_metadata):
+            self.assertTrue(w.task_name.isHidden())
+            w.start_block.click()
+            self.assertTrue(w.task_name.isVisible())
+            w.task_name.setEditText("Čtení")
+            editor = w.task_name.lineEdit()
+            QTest.keyClicks(editor, " knihy")
+            self.assertEqual(w.next_block, "task")
+            w.start_block.click()
+            self.assertIn("Task 1 · Čtení knihy", w.block[0])
+            self.assertTrue(w.task_name.isHidden())
+            w.start_block.click()
+            self.assertEqual(w.task_name.currentText(), "")
+            self.assertEqual(w.task_name.itemText(0), "Čtení knihy")
+            w.start_block.click()
+        meta = metadata(session.folder)
+        self.assertEqual(meta["markers"][1]["task_name"], "Čtení knihy")
+        self.assertNotIn("task_name", meta["markers"][3])
+        timeline = Timeline(60, list(marker_events(meta)), [])
+        self.assertIn("Task 1 · Čtení knihy", timeline.display)
+        self.assertIn("Task 2", timeline.display)
+        self.assertEqual(self.window().task_name.itemText(0), "Čtení knihy")
         w.active = False
 
     def test_library_selection_links_and_layout(self):
@@ -392,7 +435,7 @@ class GuiTests(unittest.TestCase):
         w.active = True
         w.choose_state("recording")
         with patch("fsr.session.save_metadata", side_effect=OSError("disk")):
-            a.update_metadata("mark", ("task", 1_250_000_000))
+            a.update_metadata("mark", ("task", 1_250_000_000, ""))
         self.assertIn("Not saved", w.warning.text())
         self.assertEqual(len(w.graphs.lines), 1)
         self.assertFalse(metadata(session.folder)["markers"])
@@ -408,7 +451,7 @@ class GuiTests(unittest.TestCase):
         self.assertIn("Details", w.warning.text())
         a.update_metadata("retry_metadata", None)
         self.assertEqual(metadata(session.folder)["description"], "Note")
-        a.update_metadata("mark", ("task", 2_000_000_000))
+        a.update_metadata("mark", ("task", 2_000_000_000, ""))
         session.finish(3_000_000_000)
         self.assertEqual(len(metadata(session.folder)["markers"]), 2)
         w.active = False

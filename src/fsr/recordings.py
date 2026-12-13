@@ -40,6 +40,8 @@ def metadata(folder):
         ):
             raise ValueError
         for marker in meta["markers"]:
+            if not isinstance(marker.get("task_name", ""), str):
+                raise ValueError
             if not isfinite(marker["elapsed_seconds"]) or not isinstance(marker["label"], str):
                 raise ValueError
     except (ValueError, KeyError, TypeError, AttributeError, OverflowError, OSError) as exc:
@@ -57,9 +59,17 @@ def edit_details(folder, name, description):
     return meta
 
 
+def marker_events(meta):
+    for marker in meta["markers"]:
+        label = marker["label"].capitalize()
+        if label == "Task" and marker.get("task_name"):
+            label += " · " + marker["task_name"]
+        yield marker["elapsed_seconds"], label
+
+
 def playback_data(folder, meta):
     rows = []
-    events = [(item["elapsed_seconds"], item["label"].capitalize()) for item in meta["markers"]]
+    events = list(marker_events(meta))
     regions = []
     for i, segment in enumerate(meta["segments"]):
         start = segment["start_seconds"]
@@ -125,7 +135,8 @@ def outcome(meta):
 def numbered(events):
     counts = {}
     for stamp, label in events:
-        if label in ("Rest", "Task"):
-            counts[label] = counts.get(label, 0) + 1
-            label = f"{label} {counts[label]}"
+        kind, separator, name = label.partition(" · ")
+        if kind in ("Rest", "Task"):
+            counts[kind] = counts.get(kind, 0) + 1
+            label = f"{kind} {counts[kind]}{separator}{name}"
         yield stamp, label

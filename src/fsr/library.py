@@ -7,7 +7,7 @@ from PySide6 import QtCore as C, QtWidgets as W
 
 from fsr.dialogs import DetailsDialog, duration, open_folder
 from fsr.player import Player
-from fsr.recordings import edit_details, metadata, playback_data, outcome, numbered
+from fsr.recordings import edit_details, metadata, playback_data, outcome, numbered, marker_events
 from fsr.ui import disclosure, icon
 
 
@@ -393,7 +393,7 @@ class Library(W.QWidget):
             self.subtitle.setText(
                 f"{date:%Y-%m-%d %H:%M:%S} · {duration(meta['elapsed_seconds'])}\n{outcome(meta)}"
             )
-            marks = list(numbered((m["elapsed_seconds"], m["label"].capitalize()) for m in meta["markers"]))
+            marks = list(numbered(marker_events(meta)))
             description = escape(meta.get("description") or "No description").replace("\n", "<br>")
             text = f"<p>{description}</p>"
             if folder.parent != self.root:
@@ -405,6 +405,7 @@ class Library(W.QWidget):
                 for stamp, label in marks:
                     item = W.QListWidgetItem(f"{duration(stamp)}    {label}   ›")
                     item.setData(C.Qt.UserRole, stamp)
+                    item.setToolTip(label)
                     item.setSizeHint(C.QSize(0, self.fontMetrics().height() + 12))
                     self.blocks.addItem(item)
             else:

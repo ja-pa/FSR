@@ -79,11 +79,11 @@ class Acquisition(QThread):
         # A retry flushes the current snapshot, never replays the original command.
         session=self.session
         if command=="mark":
-            label,stamp=arg
-            if not session.stage_marker(label,stamp):
+            label,stamp,task_name=arg
+            if not session.stage_marker(label,stamp,task_name):
                 self.event.emit("rejected_marker", label)
                 return
-            self.event.emit("marker",(label,session.elapsed(stamp)))
+            self.event.emit("marker",(label,session.elapsed(stamp),task_name))
         elif command=="details":
             session.meta.update(name=arg[0],description=arg[1])
         try:
