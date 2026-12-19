@@ -4,10 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fnirs-session-recorder"
-version = "2.1.0"
+version = "2.2.0"
 description = "Windows session recorder for the Mendi V4 headband"
 requires-python = ">=3.11"
 dependencies = [
+    "ja-pa-updater==0.1.0.dev1",
     "mendi-link==0.1.6.dev0",
     "PySide6-Essentials==6.12.1",
     "pyqtgraph==0.14.0",
@@ -25,3 +26,4 @@ fsr = ["assets/fsr.ico"]
 
 [tool.uv.sources]
 mendi-link = { path = "vendor/mendi_link-0.1.6.dev0-py3-none-any.whl" }
+ja-pa-updater = { path = "vendor/ja_pa_updater-0.1.0.dev1-py3-none-any.whl" }

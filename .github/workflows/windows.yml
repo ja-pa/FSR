@@ -48,10 +48,21 @@ jobs:
           } finally {
             if (!$p.HasExited) { $null = $p.CloseMainWindow(); $null = $p.WaitForExit(10000) }
           }
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build Velopack installer and update feed
+        shell: pwsh
+        run: |
+          dotnet tool install vpk --tool-path .tools --version 1.2.161
+          $version = python -c "from importlib.metadata import version; print(version('fnirs-session-recorder'))"
+          ./.tools/vpk.exe pack -u JaPa.FSR -v $version -p 'dist/fNIRS Session Recorder' -e 'fNIRS Session Recorder.exe' -o dist/update-feed --runtime win-x64 --channel win --delta None --yes
+          if ($LASTEXITCODE) { throw 'Velopack packaging failed' }
+          Copy-Item dist/fNIRS-Session-Recorder-Windows-x64.zip dist/update-feed/
       - uses: actions/upload-artifact@v4
         with:
           name: fsr-windows-x64
-          path: dist/fNIRS-Session-Recorder-Windows-x64.zip
+          path: dist/update-feed/
           if-no-files-found: error
 
   release:
@@ -67,15 +78,16 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: fsr-windows-x64
-      - name: Publish portable recorder
+          path: release-assets
+      - name: Publish recorder and update feed
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" fNIRS-Session-Recorder-Windows-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$TAG" release-assets/* --clobber --repo "$GITHUB_REPOSITORY"
           elif [[ -f "releases/$TAG.md" ]]; then
-            gh release create "$TAG" fNIRS-Session-Recorder-Windows-x64.zip --repo "$GITHUB_REPOSITORY" --verify-tag --title "fNIRS Session Recorder $TAG" --notes-file "releases/$TAG.md"
+            gh release create "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "fNIRS Session Recorder $TAG" --notes-file "releases/$TAG.md"
           else
-            gh release create "$TAG" fNIRS-Session-Recorder-Windows-x64.zip --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+            gh release create "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
           fi

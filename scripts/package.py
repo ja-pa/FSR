@@ -53,7 +53,7 @@ guide.write_text(
 )
 notices = PORTABLE/"third-party"
 notices.mkdir(exist_ok=True)
-for package in ("PySide6-Essentials","shiboken6","pyqtgraph","numpy","bleak","protobuf","winrt-runtime","mendi-link"):
+for package in ("PySide6-Essentials","shiboken6","pyqtgraph","numpy","bleak","protobuf","winrt-runtime","mendi-link","velopack","ja-pa-updater"):
     dist = distribution(package)
     dest = notices/package
     dest.mkdir(exist_ok=True)

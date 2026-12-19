@@ -84,6 +84,13 @@ class Window(W.QMainWindow):
             button = nav.itemAt(i).widget()
             button.setFlat(True)
             button.setIcon(icon(self, glyph, "SP_DialogHelpButton" if i else "SP_FileDialogDetailedView"))
+        from ja_pa_updater import UpdateConfig
+        from ja_pa_updater.qt import create_button
+        self.update_button = create_button(
+            UpdateConfig("ja-pa/FSR", "JaPa.FSR"), self.prepare_update,
+            self.resume_update, self
+        )
+        nav.addWidget(self.update_button)
         self.tabs.setCornerWidget(tools)
         G.QShortcut(G.QKeySequence("F1"), self, activated=self.help)
         page = W.QVBoxLayout(body)
@@ -994,11 +1001,37 @@ class Window(W.QMainWindow):
                 self.setEnabled(False)
                 self.worker.send("quit")
         else:
-            self.settings.setValue("geometry", self.saveGeometry())
-            self.settings.setValue("motion", self.graphs.motion.isChecked())
-            self.library.save_layout()
-            self.settings.sync()
+            self.save_settings()
             event.accept()
+
+    def save_settings(self):
+        self.settings.setValue("geometry", self.saveGeometry())
+        self.settings.setValue("motion", self.graphs.motion.isChecked())
+        self.library.save_layout()
+        self.settings.sync()
+
+    def prepare_update(self):
+        if (self.active or self.saving or self.closing or self.library.busy
+                or self.state not in ("idle", "select")):
+            return False
+        self.save_settings()
+        if self.settings.status() != type(self.settings).Status.NoError:
+            return False
+        self.setEnabled(False)
+        self.worker.send("quit")
+        if not self.worker.wait(3000):
+            self.worker.finished.connect(self.resume_update)
+            return False
+        return True
+
+    def resume_update(self):
+        if not self.worker.isRunning():
+            self.worker = Acquisition(self.root)
+            self.worker.event.connect(self.on_event)
+            self.worker.finished.connect(self.worker_finished)
+            self.worker.start()
+        self.setEnabled(True)
+
 
 
 def main():

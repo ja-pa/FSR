@@ -49,6 +49,21 @@ class GuiTests(unittest.TestCase):
         self.wait_for(lambda: window.state == "idle")
         return window
 
+    def test_update_guard_and_recovery(self):
+        window = self.window()
+        for flag in ("active", "saving", "closing"):
+            setattr(window, flag, True)
+            self.assertFalse(window.prepare_update())
+            setattr(window, flag, False)
+        window.state = "baseline"
+        self.assertFalse(window.prepare_update())
+        window.state = "idle"
+        self.assertTrue(window.prepare_update())
+        self.assertFalse(window.worker.isRunning())
+        window.resume_update()
+        self.assertTrue(window.isEnabled())
+        self.wait_for(window.worker.isRunning)
+
     def shutdown(self, window):
         with patch.object(window, "confirm_close", return_value=True):
             window.close()
