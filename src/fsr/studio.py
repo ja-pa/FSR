@@ -90,6 +90,7 @@ class Window(W.QMainWindow):
             UpdateConfig("ja-pa/FSR", "JaPa.FSR"), self.prepare_update,
             self.resume_update, self
         )
+        nav.addWidget(W.QLabel("FSR 2.2.1"))
         nav.addWidget(self.update_button)
         self.tabs.setCornerWidget(tools)
         G.QShortcut(G.QKeySequence("F1"), self, activated=self.help)

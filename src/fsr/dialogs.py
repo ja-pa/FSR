@@ -302,7 +302,7 @@ TOPICS = {
             "Ctrl+Space   Start the next block in Record\nCtrl+F   Search Library\nCtrl+O   Open session\nSpace   Play or pause on the timeline\n← / →   Move one second\nF1   Help for this view",
         )
     ],
-    "About": [("fNIRS Session Recorder", "Version 2.2.0 · Mendi V4 · Recording format 2")],
+    "About": [("fNIRS Session Recorder", "Version 2.2.1 · Mendi V4 · Recording format 2")],
 }
 
 
